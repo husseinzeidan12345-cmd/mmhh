@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>نظام الفواتير — مركز خان شيخون للاتصالات</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;900&family=Amiri:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root{
+    --navy:#12233f;
+    --navy-deep:#0a1729;
+    --gold:#c9a227;
+    --gold-soft:#e4c766;
+    --cream:#f8f4ea;
+    --cream-deep:#efe7d4;
+    --ink:#2a2620;
+    --green:#2e8b57;
+    --red:#b3452e;
+    --radius:14px;
+    --shadow: 0 10px 30px rgba(10,23,41,0.10);
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    min-height:100vh;
+    background:
+      radial-gradient(circle at 15% 10%, rgba(201,162,39,0.10), transparent 40%),
+      radial-gradient(circle at 85% 90%, rgba(18,35,63,0.08), transparent 45%),
+      var(--cream);
+    font-family:'Tajawal', sans-serif;
+    color:var(--ink);
+  }
+  h1,h2,h3, .brand{ font-family:'Amiri', serif; }
+
+  /* ===== Top bar ===== */
+  .topbar{
+    background: linear-gradient(135deg, var(--navy) 0%, var(--navy-deep) 100%);
+    color:var(--cream);
+    padding:18px 34px;
+    display:flex; align-items:center; justify-content:space-between;
+    box-shadow: var(--shadow);
+    position:sticky; top:0; z-index:20;
+  }
+  .topbar .brand{ font-size:24px; font-weight:700; color:var(--gold-soft); letter-spacing:.5px;}
+  .topbar .brand span{ display:block; font-family:'Tajawal',sans-serif; font-size:12px; color:#cfd8e6; font-weight:400; margin-top:2px;}
+  .userbox{ display:flex; align-items:center; gap:14px; font-size:14px;}
+  .userbox .email{ color:#cfd8e6; }
+  .btn-ghost{
+    background:transparent; border:1px solid var(--gold-soft); color:var(--gold-soft);
+    padding:8px 16px; border-radius:8px; cursor:pointer; font-family:inherit; font-size:14px;
+    transition:.25s;
+  }
+  .btn-ghost:hover{ background:var(--gold-soft); color:var(--navy-deep); }
+
+  /* ===== Shell ===== */
+  .shell{ max-width:1180px; margin:0 auto; padding:36px 24px 60px; }
+  .hidden{ display:none !important; }
+
+  /* ===== Auth screen ===== */
+  .auth-wrap{
+    min-height:calc(100vh - 0px);
+    display:flex; align-items:center; justify-content:center;
+    padding:40px 20px;
+  }
+  .auth-card{
+    width:100%; max-width:420px;
+    background:var(--white,#fff);
+    background:#fffdf8;
+    border-radius:20px;
+    box-shadow: var(--shadow);
+    padding:40px 36px;
+    border-top:5px solid var(--gold);
+    position:relative;
+    overflow:hidden;
+  }
+  .auth-card::before{
+    content:"";
+    position:absolute; inset:0;
+    background: radial-gradient(circle at 100% 0%, rgba(201,162,39,0.08), transparent 55%);
+    pointer-events:none;
+  }
+  .auth-logo{ text-align:center; margin-bottom:6px; }
+  .auth-logo .mark{
+    width:64px;height:64px;margin:0 auto 14px;border-radius:50%;
+    background:linear-gradient(135deg,var(--navy),var(--navy-deep));
+    display:flex;align-items:center;justify-content:center;
+    color:var(--gold-soft); font-family:'Amiri',serif; font-size:28px; font-weight:700;
+    box-shadow: 0 6px 18px rgba(18,35,63,0.35);
+  }
+  .auth-card h2{ text-align:center; margin:0 0 4px; font-size:26px; color:var(--navy);}
+  .auth-sub{ text-align:center; color:#8a7f68; font-size:13px; margin-bottom:26px;}
+  .field{ margin-bottom:16px; }
+  .field label{ display:block; font-size:13px; font-weight:700; margin-bottom:6px; color:var(--navy);}
+  .field input{
+    width:100%; padding:12px 14px; border-radius:10px; border:1.5px solid #e3d9bf;
+    background:#fff; font-family:inherit; font-size:15px; transition:.2s;
+  }
+  .field input:focus{ outline:none; border-color:var(--gold); box-shadow:0 0 0 3px rgba(201,162,39,0.15);}
+  .btn-primary{
+    width:100%; padding:13px; border:none; border-radius:10px; cursor:pointer;
+    background: linear-gradient(135deg, var(--navy), var(--navy-deep));
+    color:var(--gold-soft); font-family:inherit; font-weight:700; font-size:15px;
+    transition:.25s; margin-top:6px;
+  }
+  .btn-primary:hover{ filter:brightness(1.15); }
+  .btn-primary:disabled{ opacity:.6; cursor:not-allowed; }
+  .switch-mode{ text-align:center; margin-top:18px; font-size:13.5px; color:#5b5343;}
+  .switch-mode a{ color:var(--navy); font-weight:700; cursor:pointer; text-decoration:underline; }
+  .auth-msg{ margin-top:14px; padding:10px 12px; border-radius:8px; font-size:13.5px; text-align:center; }
+  .auth-msg.err{ background:#fbe4dd; color:#8a2f18; }
+  .auth-msg.ok{ background:#dff2e6; color:#1f6b41; }
+  .setup-note{
+    margin-top:22px; font-size:12px; line-height:1.9; color:#a99a6f; background:#fbf7ec;
+    border:1px dashed #e3d9bf; border-radius:10px; padding:10px 12px;
+  }
+
+  /* ===== Cards / sections ===== */
+  .panel{
+    background:#fffdf8;
+    border-radius:var(--radius);
+    box-shadow:var(--shadow);
+    padding:28px 30px;
+    margin-bottom:28px;
+    border:1px solid #eee2c4;
+  }
+  .panel h2{ margin:0 0 4px; font-size:22px; color:var(--navy); }
+  .panel .sub{ font-size:13px; color:#8a7f68; margin-bottom:22px; }
+
+  .row{ display:flex; gap:18px; flex-wrap:wrap; }
+  .col{ flex:1; min-width:200px; }
+  label{ display:block; margin-bottom:6px; font-weight:700; font-size:13.5px; color:var(--navy);}
+  input, select{
+    width:100%; padding:11px 13px; border:1.5px solid #e3d9bf; border-radius:9px;
+    font-family:inherit; font-size:14.5px; background:#fff;
+  }
+  input:focus, select:focus{ outline:none; border-color:var(--gold); box-shadow:0 0 0 3px rgba(201,162,39,0.15); }
+
+  table{ width:100%; border-collapse:collapse; margin:18px 0; }
+  th, td{ border:1px solid #eee2c4; padding:10px; text-align:center; font-size:14px;}
+  th{ background:var(--navy); color:var(--gold-soft); font-weight:700; }
+  tbody tr:nth-child(even){ background:#fbf7ec; }
+
+  .btn-sm{
+    border:none; padding:8px 12px; border-radius:7px; cursor:pointer; font-family:inherit;
+    font-size:13px; font-weight:700; transition:.2s;
+  }
+  .btn-del{ background:#f3d9d0; color:var(--red); }
+  .btn-del:hover{ background:var(--red); color:#fff; }
+  .btn-add{
+    background:var(--cream-deep); color:var(--navy); border:1.5px dashed var(--gold);
+    padding:10px 16px; border-radius:9px; cursor:pointer; font-family:inherit; font-weight:700; font-size:14px;
+  }
+  .btn-add:hover{ background:var(--gold-soft); }
+  .btn-save{
+    width:100%; margin-top:16px; padding:14px; border:none; border-radius:10px; cursor:pointer;
+    background:linear-gradient(135deg, var(--green), #226b41); color:#fff; font-family:inherit;
+    font-weight:900; font-size:16px; letter-spacing:.3px; transition:.25s;
+  }
+  .btn-save:hover{ filter:brightness(1.08); }
+  .btn-save:disabled{ opacity:.6; cursor:not-allowed; }
+
+  /* ===== Invoice list ===== */
+  .search-bar{
+    width:100%; padding:14px 16px; font-size:15px; border-radius:10px;
+    border:2px solid var(--navy); margin-bottom:22px; font-family:inherit; background:#fff;
+  }
+  .grid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(320px,1fr)); gap:18px; }
+  .invoice-card{
+    border:1px solid #eee2c4; border-radius:12px; padding:18px 20px; background:#fffdf8;
+    box-shadow:0 4px 14px rgba(18,35,63,0.06); position:relative; overflow:hidden;
+  }
+  .invoice-card::before{
+    content:""; position:absolute; top:0; right:0; width:6px; height:100%; background:var(--gold);
+  }
+  .inv-head{ display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:8px;}
+  .inv-name{ font-weight:900; color:var(--navy); font-size:16px; }
+  .inv-date{ font-size:12.5px; color:#8a7f68; }
+  .inv-items{ list-style:none; padding:0; margin:10px 0; font-size:13.5px; color:#4a4436; }
+  .inv-items li{ padding:3px 0; border-bottom:1px dashed #e9e0c8; }
+  .inv-total{ text-align:left; font-weight:900; color:var(--green); font-size:18px; margin-top:8px; }
+  .actions{ display:flex; gap:8px; margin-top:14px; flex-wrap:wrap; }
+  .btn-wa{ background:#25D366; color:#fff; }
+  .btn-wa:hover{ background:#1ea952; }
+  .btn-pdf{ background:var(--navy); color:var(--gold-soft); }
+  .btn-pdf:hover{ background:var(--navy-deep); }
+  .empty-state{ text-align:center; padding:50px 20px; color:#a99a6f; font-size:15px; }
+  .loading{ text-align:center; padding:30px; color:#8a7f68; font-size:14px; }
+
+  @media print{
+    body *{ visibility:hidden; }
+    .print-area, .print-area *{ visibility:visible; }
+    .print-area{ position:absolute; left:0; top:0; width:100%; }
+    .no-print{ display:none !important; }
+  }
+  @media (max-width:640px){
+    .topbar{ padding:14px 18px; }
+    .panel{ padding:20px 18px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ================= AUTH SCREEN ================= -->
+<div id="authScreen" class="auth-wrap">
+  <div class="auth-card">
+    <div class="auth-logo">
+      <div class="mark">خ</div>
+    </div>
+    <h2 id="authTitle">تسجيل الدخول</h2>
+    <div class="auth-sub">مركز خان شيخون للاتصالات — نظام الفواتير</div>
+
+    <div class="field">
+      <label>البريد الإلكتروني</label>
+      <input type="email" id="authEmail" placeholder="example@mail.com" autocomplete="username">
+    </div>
+    <div class="field">
+      <label>كلمة المرور</label>
+      <input type="password" id="authPassword" placeholder="••••••••" autocomplete="current-password">
+    </div>
+
+    <button class="btn-primary" id="authSubmitBtn" onclick="handleAuthSubmit()">دخول</button>
+
+    <div class="switch-mode">
+      <span id="switchText">ليس لديك حساب؟</span>
+      <a id="switchLink" onclick="toggleAuthMode()">إنشاء حساب جديد</a>
+    </div>
+
+    <div id="authMsg"></div>
+
+    <div class="setup-note">
+      ⚙️ ملاحظة إعداد: هذا النظام يحتاج ربطًا بمشروع Supabase (رابط المشروع والمفتاح العلني) ليعمل التسجيل وتخزين الفواتير. راجع التعليمات المرفقة في أعلى الكود.
+    </div>
+  </div>
+</div>
+
+<!-- ================= APP SCREEN ================= -->
+<div id="appScreen" class="hidden">
+  <div class="topbar">
+    <div class="brand">مركز خان شيخون للاتصالات <span>نظام الفواتير الإلكتروني</span></div>
+    <div class="userbox">
+      <span class="email" id="userEmailLabel"></span>
+      <button class="btn-ghost" onclick="handleLogout()">تسجيل الخروج</button>
+    </div>
+  </div>
+
+  <div class="shell">
+    <div class="panel">
+      <h2>إنشاء فاتورة جديدة</h2>
+      <div class="sub">جميع الفواتير التي تنشئها هنا مرتبطة بحسابك فقط، ومخزّنة في قاعدة البيانات.</div>
+
+      <form id="invoiceForm">
+        <div class="row">
+          <div class="col">
+            <label>اسم العميل / الجهة</label>
+            <input type="text" id="customerName" placeholder="مثال: أحمد العلي" required>
+          </div>
+          <div class="col">
+            <label>تاريخ الفاتورة</label>
+            <input type="date" id="invoiceDate" required>
+          </div>
+          <div class="col">
+            <label>العملة</label>
+            <select id="currency">
+              <option value="USD">دولار أمريكي (USD)</option>
+              <option value="SYP">ليرة سورية (SYP)</option>
+              <option value="TRY">ليرة تركية (TRY)</option>
+              <option value="EUR">يورو (EUR)</option>
+            </select>
+          </div>
+        </div>
+
+        <h3 style="color:var(--navy); margin-top:26px;">تفاصيل الفاتورة</h3>
+        <table id="itemsTable">
+          <thead>
+            <tr><th>البيان</th><th>الكمية</th><th>السعر الإفرادي</th><th>إجراء</th></tr>
+          </thead>
+          <tbody id="itemsBody">
+            <tr>
+              <td><input type="text" class="item-desc" placeholder="مثال: بطاقة شحن" required></td>
+              <td><input type="number" class="item-qty" value="1" min="1" required></td>
+              <td><input type="number" class="item-price" value="0" min="0" step="0.01" required></td>
+              <td><button type="button" class="btn-sm btn-del" onclick="removeRow(this)">حذف</button></td>
+            </tr>
+          </tbody>
+        </table>
+
+        <button type="button" class="btn-add" onclick="addRow()">+ إضافة سطر جديد</button>
+        <button type="submit" class="btn-save" id="saveBtn">💾 حفظ الفاتورة في قاعدة البيانات</button>
+      </form>
+    </div>
+
+    <div class="panel">
+      <h2>سجل الفواتير</h2>
+      <div class="sub">فواتيرك الخاصة فقط، محفوظة بأمان في حسابك.</div>
+      <input type="text" id="searchInput" class="search-bar" placeholder="ابحث باسم العميل، التاريخ، أو البيان..." onkeyup="renderInvoices()">
+      <div id="invoicesList"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* =====================================================================
+   إعداد الاتصال بقاعدة البيانات (Supabase)
+   ---------------------------------------------------------------------
+   1) أنشئ مشروعًا مجانيًا على https://supabase.com
+   2) من Project Settings > API انسخ: Project URL و anon public key
+      وضعهما في المتغيرين أدناه.
+   3) نفّذ هذا الأمر في SQL Editor داخل Supabase لإنشاء الجدول والصلاحيات:
+
+      create table invoices (
+        id uuid default gen_random_uuid() primary key,
+        user_id uuid references auth.users not null,
+        customer_name text,
+        invoice_date date,
+        currency text,
+        items jsonb,
+        total numeric,
+        created_at timestamptz default now()
+      );
+
+      alter table invoices enable row level security;
+
+      create policy "select_own" on invoices for select using (auth.uid() = user_id);
+      create policy "insert_own" on invoices for insert with check (auth.uid() = user_id);
+      create policy "delete_own" on invoices for delete using (auth.uid() = user_id);
+
+   4) من Authentication > Providers تأكد أن Email مفعّل.
+      (يمكنك تعطيل "Confirm email" أثناء التجربة لتسريع الدخول).
+   ===================================================================== */
+
+const SUPABASE_URL = "https://pycvhihultbbyhiekymi.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_cxQS1lG6Za0BkTzFXRs3Jg_NRzamd5g";
+
+let supabaseClient = null;
+let configured = SUPABASE_URL.startsWith("http") && SUPABASE_ANON_KEY.length > 20;
+if (configured) {
+  supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+}
+
+let currentUser = null;
+let invoices = [];
+let authMode = "login"; // login | signup
+
+function toggleAuthMode(){
+  authMode = authMode === "login" ? "signup" : "login";
+  document.getElementById("authTitle").textContent = authMode === "login" ? "تسجيل الدخول" : "إنشاء حساب جديد";
+  document.getElementById("authSubmitBtn").textContent = authMode === "login" ? "دخول" : "إنشاء الحساب";
+  document.getElementById("switchText").textContent = authMode === "login" ? "ليس لديك حساب؟" : "لديك حساب بالفعل؟";
+  document.getElementById("switchLink").textContent = authMode === "login" ? "إنشاء حساب جديد" : "تسجيل الدخول";
+  document.getElementById("authMsg").innerHTML = "";
+}
+
+function showAuthMsg(text, ok){
+  document.getElementById("authMsg").innerHTML =
+    `<div class="auth-msg ${ok ? 'ok' : 'err'}">${text}</div>`;
+}
+
+async function handleAuthSubmit(){
+  if (!configured){
+    showAuthMsg("لم يتم ربط قاعدة البيانات بعد. الرجاء إدخال بيانات Supabase في الكود أولاً.", false);
+    return;
+  }
+  const email = document.getElementById("authEmail").value.trim();
+  const password = document.getElementById("authPassword").value;
+  const btn = document.getElementById("authSubmitBtn");
+  if (!email || !password){ showAuthMsg("الرجاء تعبئة جميع الحقول.", false); return; }
+
+  btn.disabled = true;
+  btn.textContent = "جارِ التنفيذ...";
+
+  try{
+    if (authMode === "login"){
+      const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+      if (error) throw error;
+      onLoginSuccess(data.user);
+    } else {
+      const { data, error } = await supabaseClient.auth.signUp({ email, password });
+      if (error) throw error;
+      if (data.user && !data.session){
+        showAuthMsg("تم إنشاء الحساب! تحقق من بريدك الإلكتروني لتأكيد الحساب ثم سجّل الدخول.", true);
+      } else if (data.session){
+        onLoginSuccess(data.user);
+      }
+    }
+  } catch(err){
+    showAuthMsg(translateAuthError(err.message), false);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = authMode === "login" ? "دخول" : "إنشاء الحساب";
+  }
+}
+
+function translateAuthError(msg){
+  if (/Invalid login credentials/i.test(msg)) return "البريد الإلكتروني أو كلمة المرور غير صحيحة.";
+  if (/User already registered/i.test(msg)) return "هذا البريد مسجّل مسبقًا. حاول تسجيل الدخول.";
+  if (/Password should be/i.test(msg)) return "كلمة المرور يجب أن تتكون من 6 أحرف على الأقل.";
+  return msg;
+}
+
+async function onLoginSuccess(user){
+  currentUser = user;
+  document.getElementById("authScreen").classList.add("hidden");
+  document.getElementById("appScreen").classList.remove("hidden");
+  document.getElementById("userEmailLabel").textContent = user.email;
+  document.getElementById("invoiceDate").valueAsDate = new Date();
+  await loadInvoices();
+}
+
+async function handleLogout(){
+  if (configured) await supabaseClient.auth.signOut();
+  currentUser = null;
+  invoices = [];
+  document.getElementById("appScreen").classList.add("hidden");
+  document.getElementById("authScreen").classList.remove("hidden");
+  document.getElementById("authEmail").value = "";
+  document.getElementById("authPassword").value = "";
+}
+
+// عند تحميل الصفحة: تحقق إن كان هناك جلسة نشطة مسبقًا
+window.addEventListener("DOMContentLoaded", async () => {
+  if (!configured) return;
+  const { data } = await supabaseClient.auth.getSession();
+  if (data.session) onLoginSuccess(data.session.user);
+});
+
+/* ===================== إدارة سطور الفاتورة ===================== */
+function addRow(){
+  const tr = document.createElement("tr");
+  tr.innerHTML = `
+    <td><input type="text" class="item-desc" required></td>
+    <td><input type="number" class="item-qty" value="1" min="1" required></td>
+    <td><input type="number" class="item-price" value="0" min="0" step="0.01" required></td>
+    <td><button type="button" class="btn-sm btn-del" onclick="removeRow(this)">حذف</button></td>
+  `;
+  document.getElementById("itemsBody").appendChild(tr);
+}
+function removeRow(btn){
+  const body = document.getElementById("itemsBody");
+  if (body.children.length > 1) btn.closest("tr").remove();
+}
+
+/* ===================== حفظ فاتورة جديدة ===================== */
+document.getElementById("invoiceForm").addEventListener("submit", async function(e){
+  e.preventDefault();
+  if (!configured || !currentUser){
+    alert("الرجاء التأكد من ربط قاعدة البيانات وتسجيل الدخول أولاً.");
+    return;
+  }
+
+  const customerName = document.getElementById("customerName").value.trim();
+  const date = document.getElementById("invoiceDate").value;
+  const currency = document.getElementById("currency").value;
+
+  const items = [];
+  let total = 0;
+  document.querySelectorAll("#itemsBody tr").forEach(row => {
+    const desc = row.querySelector(".item-desc").value.trim();
+    const qty = parseFloat(row.querySelector(".item-qty").value);
+    const price = parseFloat(row.querySelector(".item-price").value);
+    if (desc){
+      items.push({ desc, qty, price });
+      total += qty * price;
+    }
+  });
+
+  if (!customerName || items.length === 0){
+    alert("الرجاء إدخال اسم العميل وسطر واحد على الأقل.");
+    return;
+  }
+
+  const saveBtn = document.getElementById("saveBtn");
+  saveBtn.disabled = true;
+  saveBtn.textContent = "جارِ الحفظ...";
+
+  try{
+    const { error } = await supabaseClient.from("invoices").insert([{
+      user_id: currentUser.id,
+      customer_name: customerName,
+      invoice_date: date,
+      currency,
+      items,
+      total
+    }]);
+    if (error) throw error;
+
+    this.reset();
+    document.getElementById("invoiceDate").valueAsDate = new Date();
+    document.getElementById("itemsBody").innerHTML = `
+      <tr>
+        <td><input type="text" class="item-desc" required></td>
+        <td><input type="number" class="item-qty" value="1" min="1" required></td>
+        <td><input type="number" class="item-price" value="0" min="0" step="0.01" required></td>
+        <td><button type="button" class="btn-sm btn-del" onclick="removeRow(this)">حذف</button></td>
+      </tr>`;
+    await loadInvoices();
+  } catch(err){
+    alert("حدث خطأ أثناء الحفظ: " + err.message);
+  } finally {
+    saveBtn.disabled = false;
+    saveBtn.textContent = "💾 حفظ الفاتورة في قاعدة البيانات";
+  }
+});
+
+/* ===================== تحميل وعرض الفواتير ===================== */
+async function loadInvoices(){
+  const list = document.getElementById("invoicesList");
+  list.innerHTML = `<div class="loading">جارِ تحميل الفواتير...</div>`;
+  try{
+    const { data, error } = await supabaseClient
+      .from("invoices")
+      .select("*")
+      .eq("user_id", currentUser.id)
+      .order("created_at", { ascending: false });
+    if (error) throw error;
+    invoices = data || [];
+    renderInvoices();
+  } catch(err){
+    list.innerHTML = `<div class="empty-state">تعذّر تحميل الفواتير: ${err.message}</div>`;
+  }
+}
+
+function renderInvoices(){
+  const term = (document.getElementById("searchInput").value || "").toLowerCase();
+  const list = document.getElementById("invoicesList");
+
+  const filtered = invoices.filter(inv => {
+    const itemsText = (inv.items || []).map(i => i.desc).join(" ").toLowerCase();
+    return (inv.customer_name || "").toLowerCase().includes(term) ||
+           (inv.invoice_date || "").includes(term) ||
+           itemsText.includes(term);
+  });
+
+  if (filtered.length === 0){
+    list.innerHTML = `<div class="empty-state">لا توجد فواتير مطابقة بعد.</div>`;
+    return;
+  }
+
+  const grid = document.createElement("div");
+  grid.className = "grid";
+
+  filtered.forEach(inv => {
+    const itemsHtml = (inv.items || [])
+      .map(i => `<li>${i.desc} — كمية: ${i.qty} — السعر: ${i.price} ${inv.currency}</li>`)
+      .join("");
+
+    const card = document.createElement("div");
+    card.className = "invoice-card print-area";
+    card.id = `invoice-${inv.id}`;
+    card.innerHTML = `
+      <div class="inv-head">
+        <span class="inv-name">${inv.customer_name}</span>
+        <span class="inv-date">${inv.invoice_date || ""}</span>
+      </div>
+      <ul class="inv-items">${itemsHtml}</ul>
+      <div class="inv-total">الإجمالي: ${Number(inv.total).toFixed(2)} ${inv.currency}</div>
+      <div class="actions no-print">
+        <button class="btn-sm btn-pdf" onclick="printInvoice('invoice-${inv.id}')">طباعة / PDF</button>
+        <button class="btn-sm btn-wa" onclick="sendWhatsApp('${inv.customer_name}', '${inv.total}', '${inv.currency}', '${inv.invoice_date}')">واتساب</button>
+        <button class="btn-sm btn-del" onclick="deleteInvoice('${inv.id}')">حذف</button>
+      </div>
+    `;
+    grid.appendChild(card);
+  });
+
+  list.innerHTML = "";
+  list.appendChild(grid);
+}
+
+function printInvoice(cardId){
+  const original = document.body.innerHTML;
+  const content = document.getElementById(cardId).outerHTML;
+  document.body.innerHTML = `<div class="shell">${content}</div>`;
+  window.print();
+  document.body.innerHTML = original;
+  window.location.reload();
+}
+
+function sendWhatsApp(name, total, currency, date){
+  const message = `مرحباً ${name}،\nتفاصيل فاتورتك بتاريخ ${date}:\nالمبلغ الإجمالي: ${total} ${currency}\nشكراً لتعاملكم مع مركز خان شيخون للاتصالات!`;
+  window.open(`https://wa.me/?text=${encodeURIComponent(message)}`, "_blank");
+}
+
+async function deleteInvoice(id){
+  if (!confirm("هل أنت متأكد من حذف هذه الفاتورة؟")) return;
+  try{
+    const { error } = await supabaseClient.from("invoices").delete().eq("id", id);
+    if (error) throw error;
+    await loadInvoices();
+  } catch(err){
+    alert("تعذّر الحذف: " + err.message);
+  }
+}
+</script>
+</body>
+</html>
